@@ -1,39 +1,122 @@
-<p align=”center”>
-<img width=”200" height=”200" src=”/images/banner.png" alt=”PowerWire Banner”>
+<p align='center'>
+<img width='400' height='400' src='PowerWire 2023.svg'  alt='PowerWire'>
 </p>
 
-# Articles
+# PowerWire | Code Examples
 
-## PowerWire-Code
+**Practical code examples, tutorials and technical resources from [PowerWire](https://powerwire.uk)**
 
-This repository contains code examples that are included with PowerWire articles. PowerWire is a monthly online publication that covers the latest news, trends, and insights on IBM Power Systems, including IBM i, AIX, and Linux.
+Welcome to the official PowerWire code examples repository.
 
-The code examples are organised by the PowerWire newsletter date and the article title and date. Each directory contains a **README** file that explains the purpose and usage of the code, as well as any dependencies or requirements.
+PowerWire is an independent publication covering IBM i, enterprise technology, application development and the wider IBM Power community.
 
-The code examples are intended to demonstrate various features and functionalities of IBM Power Systems and related technologies. They are not meant to be used in production environments without proper testing and validation.
+This repository provides supporting source code, scripts, configuration examples and technical resources for articles and tutorials published on PowerWire.
 
-## How to use this repository
+Our aim is simple: **turn technical articles into practical, working examples that readers can explore, learn from and adapt.**
 
-To use this repository, you can either clone it to your local machine or download it as a ZIP file. To clone the repository, you need to have Git installed on your machine. You can follow the instructions from this article (https://docs.github.com/en/get-started/writing-on-github/getting-started-with-writing-and-formatting-on-github/quickstart-for-writing-on-github) to install Git and clone the repository.
+---
 
-To download the repository as a ZIP file, you can click on the green **Code** button on the top right corner of this page, and then select **Download ZIP**. You can then extract the files to your desired location.
+## What's in this Repository?
 
-Once you have the files on your machine, you can navigate to the folder of the article you are interested in and follow the instructions in the README file to run the code.
+You'll find examples covering technologies and topics such as:
 
-## How to contribute to this repository
+- **IBM i & RPG**: Modern RPG, free-format RPGLE, ILE and application development.
+- **Db2 for i & SQL**: SQL queries, stored procedures, services and database techniques.
+- **CL Programming**: CL commands, automation and system administration.
+- **Open Source on IBM i**: Python, Node.js, PHP and other open-source technologies.
+- **APIs & Integration**: REST APIs, web services and integration techniques.
+- **Modern Development**: Git, GitHub, VS Code, DevOps and development workflows.
+- **IBM Power**: Systems management, performance, security and related technologies.
 
-We welcome contributions from the IBM Power community. If you have any suggestions, feedback, or improvements for the code examples, you can create an issue or a pull request on this repository. You can also contact us via email at this address (sales@powerwire.eu).
+Examples will be added as new articles are published.
 
-Please follow the code of conduct (https://www.nobledesktop.com/learn/git/create-a-readme-file) and the contributing guidelines when interacting with this repository.
+## Repository Structure
 
-## License
+Code examples are organised into directories associated with their respective articles.
 
-This repository is licensed under the [MIT License](https://www.mit.edu/~amini/LICENSE.md). See the [LICENSE.md](license.md) file for more details.
+**articles/**
+- **2027/**
+  - **article-name/**
+    - README.md
+    - Source code and supporting files
+- **2026/**
+  - **article-name/**
+    - README.md
+    - Source code and supporting files
+
+Each article directory contains its own README explaining:
+
+1. Which PowerWire article the example accompanies.
+2. What the example demonstrates.
+3. Any prerequisites or dependencies.
+4. How to install, configure or run the example.
+5. Any known limitations or important considerations.
+
+## Getting Started
+
+To explore the examples:
+
+1. Browse the repository and select an article directory.
+2. Read the accompanying README for background and instructions.
+3. Download or clone the repository.
+4. Review the code before running it.
+5. Adapt the examples to suit your own environment.
+
+**Important:** Some examples require access to an IBM i system or specific software versions, libraries or configurations.
+
+## Using the Examples
+
+The examples are intended primarily for educational and demonstration purposes.
+
+Although we aim to provide accurate, useful and practical code, examples may need modification before being used in your environment.
+
+We strongly recommend:
+
+- Testing code in a development or test environment first.
+- Reviewing security implications before implementation.
+- Checking compatibility with your IBM i release and installed software.
+- Taking appropriate backups before making system or database changes.
+- Never running unreviewed examples directly against production systems.
+
+**All code is provided as-is, without warranty.**
+
+## Contributions
+
+We welcome suggestions, corrections and improvements from the IBM i and wider PowerWire community.
+
+If you discover an issue or have an improvement to suggest:
+
+1. Open a GitHub Issue describing the problem or suggestion.
+2. Reference the relevant PowerWire article.
+3. Include sufficient information to reproduce any reported problem.
+4. Where appropriate, submit a Pull Request with your proposed changes.
+
+Contributions should be clear, documented and relevant to the accompanying article.
+
+We do not include passwords, credentials, API keys, private data or other sensitive information.
+
+## Articles and Further Reading
+
+Visit [PowerWire](https://powerwire.uk) for the full articles, technical insights, news and tutorials.
+
+The code in this repository is designed to complement the published articles rather than replace them.
+
+## Licensing
+
+Unless otherwise stated, copyright remains with the respective code authors.
+
+Licensing terms for individual examples should be checked before reuse or redistribution.
 
 ## Disclaimer
 
-PowerWire is not liable for any damage to either hardware, or software that may result from following the material held in this repository.
+The code and information in this repository are provided for educational and informational purposes only.
 
-## Publishing
+PowerWire and its contributors accept no responsibility for loss, damage, system disruption or data corruption resulting from the use or modification of these examples.
 
-PowerWire is a joint venture between [FormaServe Systems Ltd](https://www.formaserve.co.uk) and NC Communications Ltd.  Both located in the UK.
+Always review, understand and test code before using it in your own environment.
+
+---
+
+**PowerWire | Sharing knowledge across the IBM Power community**
+
+[PowerWire](https://powerwire.uk)
