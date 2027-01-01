@@ -1,0 +1,256 @@
+/*====================================================================*/
+/* SAV01C1 - Save a library to a dated save file                      */
+/*                                                                    */
+/* Creates save file Syyyymmdd in the target library, saves the       */
+/* library into it, checks the save file has content, optionally      */
+/* copies it to an IFS directory, deletes old Syyyymmdd files and     */
+/* optionally sends the IFS copy to host SUN using scp.               */
+/* (SAVyyyymmdd would be 11 characters - object names stop at 10.)    */
+/*                                                                    */
+/* Parameters (all optional - blank or omitted uses the default):     */
+/*   &P_SAVLIB   10  Library to save              (F_MEMBER)          */
+/*   &P_TGTLIB   10  Library for the save file    (F_MEM_SAV)         */
+/*   &P_RETDAYS   3  Days to keep, 3 digits e.g. 030                  */
+/*                   (default 030, 000 = keep all)                    */
+/*   &P_IFSDIR   32  IFS directory for a copy     (blank = no copy)   */
+/*   &P_SCP       4  '*YES' = scp the IFS copy to SUN                 */
+/*                   (blank or anything else = no)                    */
+/*                   Needs an IFS directory (&P_IFSDIR not blank).    */
+/*                                                                    */
+/* All parameters are 32 characters or less because CALL pads a       */
+/* literal only to 32 characters; a longer parameter would read       */
+/* garbage past the end of the literal.                               */
+/*                                                                    */
+/* Example: CALL F_MEM_SAV/SAV01C1 PARM(F_MEMBER F_MEM_SAV '030' ' ') */
+/*                                                                    */
+/* scp: sends the IFS copy to SUN (Windows Server 2022, OpenSSH),     */
+/* directory D:\Data\Products\f_Member\backups, as user LOCAL\andy    */
+/* with key /home/andy/.ssh/id_ed25519 (BatchMode - no password       */
+/* prompt). SUN must be in known_hosts. D:\Data is protected by       */
+/* Defender Controlled Folder Access on SUN, so scp.exe must be in    */
+/* its allowed applications.                                          */
+/*                                                                    */
+/* Authority: the save file is created AUT(*EXCLUDE) because it holds */
+/* a full copy of the library data. Grant backup operators access.    */
+/*                                                                    */
+/* Change history:                                                    */
+/*   2026-12-30  Created                                              */
+/*   2026-12-30  Parameters, error handling, verify, IFS copy,        */
+/*               retention; save file name Syyyymmdd                  */
+/*   2026-12-31  Added &P_SCP - copy the IFS copy to host SUN         */
+/*               (rsync is not installed on SUN, so scp is used)      */
+/*====================================================================*/
+PGM PARM(&P_SAVLIB &P_TGTLIB &P_RETDAYS &P_IFSDIR &P_SCP)
+
+    /* Parameters */
+    DCL        VAR(&P_SAVLIB) TYPE(*CHAR) LEN(10)
+    DCL        VAR(&P_TGTLIB) TYPE(*CHAR) LEN(10)
+    DCL        VAR(&P_RETDAYS) TYPE(*CHAR) LEN(3)
+    DCL        VAR(&P_IFSDIR) TYPE(*CHAR) LEN(32)
+    DCL        VAR(&P_SCP) TYPE(*CHAR) LEN(4)
+
+    /* Working values */
+    DCL        VAR(&LIB) TYPE(*CHAR) LEN(10)
+    DCL        VAR(&TGTLIB) TYPE(*CHAR) LEN(10)
+    DCL        VAR(&RETDAYS) TYPE(*DEC) LEN(3 0)
+    DCL        VAR(&IFSDIR) TYPE(*CHAR) LEN(32)
+    DCL        VAR(&SCP) TYPE(*LGL) VALUE('0')
+    DCL        VAR(&SCPOK) TYPE(*LGL) VALUE('1')
+    DCL        VAR(&SCPCMD) TYPE(*CHAR) LEN(500)
+    DCL        VAR(&SYSDATE) TYPE(*CHAR) LEN(6)
+    DCL        VAR(&YYYYMMDD) TYPE(*CHAR) LEN(8)
+    DCL        VAR(&SAVFNAME) TYPE(*CHAR) LEN(9)
+    DCL        VAR(&SAVFPATH) TYPE(*CHAR) LEN(100)
+    DCL        VAR(&STMFPATH) TYPE(*CHAR) LEN(100)
+    DCL        VAR(&SQLSTMT) TYPE(*CHAR) LEN(1000)
+    DCL        VAR(&JOBTYPE) TYPE(*CHAR) LEN(1)
+    DCL        VAR(&MSGID) TYPE(*CHAR) LEN(7)
+    DCL        VAR(&MSGTXT) TYPE(*CHAR) LEN(256)
+    DCL        VAR(&ERRTXT) TYPE(*CHAR) LEN(256)
+    DCL        VAR(&DONETXT) TYPE(*CHAR) LEN(256)
+    DCL        VAR(&INERR) TYPE(*LGL) VALUE('0')
+
+    /* Any unexpected error goes to the error handler */
+    MONMSG     MSGID(CPF0000 MCH0000) EXEC(GOTO CMDLBL(ERROR))
+
+    /* Defaults, then override with parameters that were passed */
+    CHGVAR     VAR(&LIB) VALUE('F_MEMBER')
+    CHGVAR     VAR(&TGTLIB) VALUE('F_MEM_SAV')
+    CHGVAR     VAR(&RETDAYS) VALUE(30)
+    CHGVAR     VAR(&IFSDIR) VALUE(' ')
+
+    IF         COND(%PARMS *GE 1) THEN(DO)
+       IF         COND(&P_SAVLIB *NE ' ') THEN(CHGVAR VAR(&LIB) +
+                    VALUE(&P_SAVLIB))
+    ENDDO
+    IF         COND(%PARMS *GE 2) THEN(DO)
+       IF         COND(&P_TGTLIB *NE ' ') THEN(CHGVAR VAR(&TGTLIB) +
+                    VALUE(&P_TGTLIB))
+    ENDDO
+    IF         COND(%PARMS *GE 3) THEN(DO)
+       IF         COND(&P_RETDAYS *NE ' ') THEN(DO)
+          IF         COND(%CHECK('0123456789' &P_RETDAYS) *NE 0) +
+                       THEN(DO)
+             CHGVAR     VAR(&ERRTXT) VALUE('Retention days must be 3 +
+                          digits, e.g. 030:' *BCAT &P_RETDAYS)
+             GOTO       CMDLBL(FAILTXT)
+          ENDDO
+          CHGVAR     VAR(&RETDAYS) VALUE(%DEC(&P_RETDAYS 3 0))
+       ENDDO
+    ENDDO
+    IF         COND(%PARMS *GE 4) THEN(CHGVAR VAR(&IFSDIR) +
+                 VALUE(&P_IFSDIR))
+    IF         COND(%PARMS *GE 5) THEN(DO)
+       IF         COND(&P_SCP *EQ '*YES') THEN(CHGVAR VAR(&SCP) +
+                    VALUE('1'))
+    ENDDO
+
+    /* scp sends the IFS copy, so an IFS directory is required */
+    IF         COND(&SCP *AND &IFSDIR *EQ ' ') THEN(DO)
+       CHGVAR     VAR(&ERRTXT) VALUE('An IFS directory is required to +
+                    send the save file with scp')
+       GOTO       CMDLBL(FAILTXT)
+    ENDDO
+
+    /* Validate the libraries */
+    CHKOBJ     OBJ(QSYS/&LIB) OBJTYPE(*LIB)
+    MONMSG     MSGID(CPF9801) EXEC(DO)
+       CHGVAR     VAR(&ERRTXT) VALUE('Library to save' *BCAT &LIB +
+                    *BCAT 'not found')
+       GOTO       CMDLBL(FAILTXT)
+    ENDDO
+    CHKOBJ     OBJ(QSYS/&TGTLIB) OBJTYPE(*LIB)
+    MONMSG     MSGID(CPF9801) EXEC(DO)
+       CHGVAR     VAR(&ERRTXT) VALUE('Target library' *BCAT &TGTLIB +
+                    *BCAT 'not found')
+       GOTO       CMDLBL(FAILTXT)
+    ENDDO
+
+    /* Get current date and convert to YYYYMMDD with no separators */
+    RTVSYSVAL  SYSVAL(QDATE) RTNVAR(&SYSDATE)
+    CVTDAT     DATE(&SYSDATE) TOVAR(&YYYYMMDD) FROMFMT(*SYSVAL) +
+                 TOFMT(*YYMD) TOSEP(*NONE)
+
+    /* Build save file name: S + YYYYMMDD */
+    CHGVAR     VAR(&SAVFNAME) VALUE('S' *CAT &YYYYMMDD)
+    CHGVAR     VAR(&SAVFPATH) VALUE('/QSYS.LIB/' *CAT %TRIM(&TGTLIB) +
+                 *CAT '.LIB/' *CAT &SAVFNAME *CAT '.FILE')
+
+    /* Re-run on the same day: clear the existing save file, else */
+    /* create a new one                                           */
+    CHKOBJ     OBJ(&TGTLIB/&SAVFNAME) OBJTYPE(*FILE)
+    MONMSG     MSGID(CPF9801) EXEC(GOTO CMDLBL(MAKESAVF))
+    CLRSAVF    FILE(&TGTLIB/&SAVFNAME)
+    SNDPGMMSG  MSG('Save file' *BCAT &SAVFNAME *BCAT 'already existed +
+                 and was cleared') MSGTYPE(*INFO)
+    GOTO       CMDLBL(SAVEIT)
+MAKESAVF:
+    CRTSAVF    FILE(&TGTLIB/&SAVFNAME) AUT(*EXCLUDE) +
+                 TEXT('Save of library')
+
+    /* Save the library: compressed, saved while active, with a */
+    /* printed list of what was saved                           */
+SAVEIT:
+    SAVLIB     LIB(&LIB) DEV(*SAVF) SAVF(&TGTLIB/&SAVFNAME) +
+                 TGTRLS(*CURRENT) SAVACT(*SYSDFN) DTACPR(*HIGH) +
+                 OUTPUT(*PRINT)
+
+    /* Check the save file really contains saved objects */
+    CHGVAR     VAR(&SQLSTMT) VALUE('BEGIN ' *CAT +
+                 'IF NOT EXISTS (SELECT 1 FROM TABLE(' *CAT +
+                 'QSYS2.SAVE_FILE_OBJECTS(SAVE_FILE => ''' *CAT +
+                 &SAVFNAME *CAT ''', SAVE_FILE_LIBRARY => ''' *CAT +
+                 %TRIM(&TGTLIB) *CAT '''))) THEN ' *CAT +
+                 'SIGNAL SQLSTATE ''75001'' ' *CAT +
+                 'SET MESSAGE_TEXT = ''Save file is empty''; ' *CAT +
+                 'END IF; ' *CAT +
+                 'END')
+    RUNSQL     SQL(&SQLSTMT) COMMIT(*NONE)
+
+    /* Optional copy of the save file to the IFS. Paths are trimmed */
+    /* because the system rejects trailing blanks in a path.        */
+    IF         COND(&IFSDIR *NE ' ') THEN(DO)
+       CHGVAR     VAR(&STMFPATH) VALUE(%TRIM(&IFSDIR) *CAT '/' *CAT +
+                    &SAVFNAME *CAT '.savf')
+       CPYTOSTMF  FROMMBR(%TRIM(&SAVFPATH)) TOSTMF(%TRIM(&STMFPATH)) +
+                    STMFOPT(*REPLACE)
+    ENDDO
+
+    /* Retention: delete Syyyymmdd save files older than &RETDAYS */
+    /* days in the target library. 0 = keep everything.           */
+    IF         COND(&RETDAYS *GT 0) THEN(DO)
+       CHGVAR     VAR(&SQLSTMT) VALUE('BEGIN ' *CAT +
+                    'FOR V AS SELECT OBJNAME ' *CAT +
+                    'FROM TABLE(QSYS2.OBJECT_STATISTICS(''' *CAT +
+                    %TRIM(&TGTLIB) *CAT ''', ''*FILE'')) ' *CAT +
+                    'WHERE OBJATTRIBUTE = ''SAVF'' ' *CAT +
+                    'AND REGEXP_LIKE(OBJNAME, ''^S[0-9]{8}$'') ' *CAT +
+                    'AND SUBSTR(OBJNAME, 2, 8) < ' *CAT +
+                    'VARCHAR_FORMAT(CURRENT DATE - ' *CAT +
+                    %CHAR(&RETDAYS) *CAT ' DAYS, ''YYYYMMDD'') ' *CAT +
+                    'DO ' *CAT +
+                    'CALL QSYS2.QCMDEXC(''DLTF FILE(' *CAT +
+                    %TRIM(&TGTLIB) *CAT '/'' CONCAT V.OBJNAME ' *CAT +
+                    'CONCAT '')''); ' *CAT +
+                    'END FOR; ' *CAT +
+                    'END')
+       RUNSQL     SQL(&SQLSTMT) COMMIT(*NONE)
+    ENDDO
+
+    /* Optional scp of the IFS copy to host SUN over ssh. QSH only   */
+    /* sends an escape message for a failed command when             */
+    /* QIBM_QSH_CMD_ESCAPE_MSG is Y, so set it for the QSH call.     */
+    /* BatchMode stops ssh waiting for a password in a batch job.    */
+    /* The user is LOCAL\andy, written inside double quotes so the   */
+    /* shell keeps the backslash.                                    */
+    IF         COND(&SCP) THEN(DO)
+       CHGVAR     VAR(&SCPCMD) VALUE('/QOpenSys/usr/bin/scp -o +
+                    BatchMode=yes -i /home/andy/.ssh/id_ed25519 "' +
+                    *CAT %TRIM(&STMFPATH) *CAT '" +
+                    "LOCAL\andy@sun:D:/Data/Products/f_Member/backups/"')
+       ADDENVVAR  ENVVAR(QIBM_QSH_CMD_ESCAPE_MSG) VALUE('Y') +
+                    REPLACE(*YES)
+       QSH        CMD(&SCPCMD)
+       MONMSG     MSGID(QSH0005 QSH0006 QSH0007) EXEC(CHGVAR +
+                    VAR(&SCPOK) VALUE('0'))
+       RMVENVVAR  ENVVAR(QIBM_QSH_CMD_ESCAPE_MSG)
+       IF         COND(&SCPOK *EQ '0') THEN(DO)
+          CHGVAR     VAR(&ERRTXT) VALUE('scp of' *BCAT &SAVFNAME +
+                       *TCAT '.savf to host sun failed. The save file +
+                       is kept in' *BCAT &TGTLIB *TCAT ' and the IFS')
+          GOTO       CMDLBL(FAILTXT)
+       ENDDO
+    ENDDO
+
+    /* Completion message */
+    CHGVAR     VAR(&DONETXT) VALUE('SAV01C1: library' *BCAT &LIB *BCAT +
+                 'saved to' *BCAT &TGTLIB *TCAT '/' *TCAT &SAVFNAME)
+    SNDPGMMSG  MSG(&DONETXT) TOPGMQ(*PRV *) MSGTYPE(*COMP)
+    RETURN
+
+    /* Error handler: unexpected error caught by program MONMSG */
+ERROR:
+    IF         COND(&INERR) THEN(GOTO CMDLBL(ABEND))
+    CHGVAR     VAR(&INERR) VALUE('1')
+    RCVMSG     MSGTYPE(*EXCP) MSG(&MSGTXT) MSGID(&MSGID)
+    CHGVAR     VAR(&ERRTXT) VALUE('SAV01C1 failed:' *BCAT &MSGID *BCAT +
+                 &MSGTXT)
+
+    /* Report the failure: operator queue if batch, then escape */
+    /* message to the caller                                    */
+FAILTXT:
+    CHGVAR     VAR(&INERR) VALUE('1')
+    RTVJOBA    TYPE(&JOBTYPE)
+    IF         COND(&JOBTYPE *EQ '0') THEN(SNDPGMMSG MSG(&ERRTXT) +
+                 TOMSGQ(QSYSOPR) MSGTYPE(*INFO))
+    SNDPGMMSG  MSGID(CPF9898) MSGF(QCPFMSG) MSGDTA(&ERRTXT) +
+                 TOPGMQ(*PRV *) MSGTYPE(*ESCAPE)
+    RETURN
+
+    /* The error handler itself failed */
+ABEND:
+    SNDPGMMSG  MSGID(CPF9898) MSGF(QCPFMSG) +
+                 MSGDTA('SAV01C1 failed - see job log') +
+                 TOPGMQ(*PRV *) MSGTYPE(*ESCAPE)
+
+ENDPGM
