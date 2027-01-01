@@ -1,5 +1,5 @@
 <p align="center">
-  <a href="https://powerwire.uk">
+  <a href="https://powerwire.uk"  target="_blank" >
     <img
       src="PowerWire 2023.svg"
       alt="PowerWire"
