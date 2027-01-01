@@ -1,5 +1,12 @@
-<p align='center'>
-<img width='400' height='400' src='PowerWire 2023.svg'  alt='PowerWire'>
+<p align="center">
+  <a href="https://powerwire.uk">
+    <img
+      src="PowerWire 2023.svg"
+      alt="PowerWire"
+      width="400"
+      height="400"
+    />
+  </a>
 </p>
 
 # PowerWire | Code Examples
