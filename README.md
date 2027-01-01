@@ -101,11 +101,15 @@ Visit [PowerWire](https://powerwire.uk) for the full articles, technical insight
 
 The code in this repository is designed to complement the published articles rather than replace them.
 
-## Licensing
+## License
 
-Unless otherwise stated, copyright remains with the respective code authors.
+Unless otherwise stated within an individual example, the source code in this repository is made available under the MIT license.
 
-Licensing terms for individual examples should be checked before reuse or redistribution.
+You are free to use, copy, modify and distribute these examples, including within commercial applications, provided that the original copyright and licence notices are retained.
+
+Code examples are provided for educational and informational purposes and are supplied **"as is", without warranty of any kind**.
+
+Copyright remains with PowerWire or the respective original authors, as applicable.
 
 ## Disclaimer
 
